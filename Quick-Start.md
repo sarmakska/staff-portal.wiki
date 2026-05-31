@@ -4,10 +4,10 @@ From clone to running locally in under fifteen minutes.
 
 ## Prerequisites
 
-- Node.js 20+
+- Node.js 22.6 or newer (the test runner strips TypeScript natively)
 - A free Supabase project (https://supabase.com)
 - A free Resend account for email (https://resend.com)
-- Optional: Groq API key for the Jarvis AI assistant (https://console.groq.com)
+- Optional: a Groq API key for the Jarvis AI assistant (https://console.groq.com)
 
 ## 1. Clone and install
 
@@ -21,13 +21,13 @@ npm install
 
 In the Supabase dashboard:
 
-1. Create a new project. Note the project URL and the anon + service-role keys.
+1. Create a new project. Note the project URL and the anon and service-role keys.
 2. Open the SQL Editor.
-3. Run every migration in `supabase/migrations/` in order. There are nine numbered files; run them oldest first.
+3. Run every file in `supabase/migrations/` in numbered order, oldest first, through to `025_sso_accruals_gdpr.sql`.
 
 ## 3. Configure environment
 
-Copy `.env.example` to `.env.local` and fill in:
+Copy `.env.local.example` to `.env.local` and fill in real values:
 
 ```
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
@@ -35,44 +35,50 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
 SUPABASE_SERVICE_ROLE_KEY=eyJ...
 RESEND_API_KEY=re_...
 RESEND_FROM_EMAIL=staff@yourdomain.com
-GROQ_API_KEY=gsk_...           # optional, only for Jarvis
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 CRON_SECRET=any-random-string
+NEXT_AUTH_DOMAIN=@yourcompany.com
+NEXT_PUBLIC_ADMIN_EMAIL=you@yourcompany.com
+GROQ_API_KEY=gsk_...           # optional, only for Jarvis
 ```
 
-## 4. Create the first user
+`NEXT_AUTH_DOMAIN` restricts signups to your organisation's email domain. `NEXT_PUBLIC_ADMIN_EMAIL` is granted the admin role automatically on first login.
 
-In the Supabase dashboard, go to Authentication → Users → Add user. Use your own email. Then in the SQL Editor:
+## 4. Configure Supabase Auth
 
-```sql
-update public.profiles
-set role = 'admin', is_active = true
-where email = 'you@yourdomain.com';
-```
+Under Authentication, URL Configuration, set the Site URL to `http://localhost:3000` and add `http://localhost:3000/auth/callback` to the redirect URLs.
 
-## 5. Run
+## 5. Run the toolchain and the dev server
 
 ```bash
-npm run dev
+npm run lint && npm test     # confirm the toolchain is healthy
+npm run dev                  # open http://localhost:3000
 ```
 
-Open http://localhost:3000 and sign in with the email you created. The first sign-in is via magic link sent through Resend.
+Sign up at `/signup` with an address on your configured domain, verify your email, and sign in. The address in `NEXT_PUBLIC_ADMIN_EMAIL` receives the admin role automatically; other roles are assigned from the Roles and Users admin page or directly in the `user_roles` table.
 
-## 6. Production deploy (Vercel)
+## 6. Optional: enable single sign-on
+
+Configure the provider app or SAML connection in the Supabase dashboard under Authentication, Providers or Authentication, SSO. Then in the app under Admin, Single Sign-On, map your email domain to the provider. Staff on that domain are routed to the identity provider at login. See [Single-Sign-On](Single-Sign-On).
+
+## 7. Production deploy (Vercel)
 
 ```bash
-vercel --prod
+npx vercel
 ```
 
-Add the same env vars in the Vercel dashboard. The cron jobs in `vercel.json` are picked up automatically — they run every five minutes for forgotten clock-out detection, daily for absence reminders and birthday alerts, weekly for IT ticket cleanup.
+Add the same environment variables in the Vercel dashboard and set `NEXT_PUBLIC_APP_URL` to your production URL. Update the Supabase Site URL and redirect URLs to match. The cron jobs in `vercel.json` are picked up automatically; the leave-accrual job runs monthly and the year-end rollover runs on 1 January.
 
 ## Common issues
 
-- **Magic link arrives but the redirect lands at /auth/error**: check `NEXT_PUBLIC_APP_URL` matches your deployed origin (no trailing slash).
-- **PDF generation 500s on Vercel**: the runtime is Node, not Edge. Check the route file declares `export const runtime = 'nodejs'`.
-- **Jarvis returns garbage**: confirm `GROQ_API_KEY` is set and the model name in `app/api/chat/route.ts` is one Groq currently serves.
+- **Build fails locally with missing environment variables.** The production build reads public Supabase variables at build time. Ensure `.env.local` exists or pass placeholder values as the CI workflow does.
+- **Login redirect loop or invalid redirect URL.** The Supabase Site URL and redirect URLs do not match `NEXT_PUBLIC_APP_URL`. Set both and avoid a trailing slash.
+- **Signup is rejected.** The address does not end with `NEXT_AUTH_DOMAIN`. Use an address on your configured domain.
+- **PDF generation 500s on Vercel.** The PDF routes run on the Node runtime, not Edge. Confirm the route declares the Node runtime.
+- **Jarvis returns nothing.** Confirm `GROQ_API_KEY` is set and the model name in `app/api/chat/route.ts` is one Groq currently serves.
 
 ## Next steps
 
-- [Architecture](Architecture) — module layout and data flow
-- [Roadmap](Roadmap) — what's coming next
+- [Architecture](Architecture): module layout and data flow
+- [Single-Sign-On](Single-Sign-On), [Leave-Accruals](Leave-Accruals), [GDPR-Export](GDPR-Export), [Kiosk-Mode](Kiosk-Mode), [Audit-Log](Audit-Log)
+- [Roadmap](Roadmap): what is coming next

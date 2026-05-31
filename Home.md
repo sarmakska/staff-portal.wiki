@@ -2,7 +2,9 @@
 
 A complete, self-hosted, open-source staff management platform built with Next.js, Supabase, and Tailwind CSS.
 
-StaffPortal gives a small-to-medium organisation a single role-based portal for attendance, leave, timesheets, expenses, visitors, wellness, and IT support, with an optional conversational AI assistant. You run it on your own Supabase project and Vercel deployment, so staff data never leaves infrastructure you control. This page is the deep reference. For a fast install, jump to [Quick-Start](Quick-Start); for the module-level breakdown, see [Architecture](Architecture); for what is planned, see [Roadmap](Roadmap).
+StaffPortal gives a small-to-medium organisation a single role-based portal for attendance, leave, timesheets, expenses, visitors, wellness, and IT support, with single sign-on, an immutable audit trail, GDPR data exports, monthly leave accruals, a mobile-friendly kiosk, and an optional conversational AI assistant. You run it on your own Supabase project and Vercel deployment, so staff data never leaves infrastructure you control. This page is the deep reference. For a fast install, jump to [Quick-Start](Quick-Start); for the module-level breakdown, see [Architecture](Architecture); for what is planned, see [Roadmap](Roadmap).
+
+The newest capabilities each have a dedicated page: [Single-Sign-On](Single-Sign-On), [Leave-Accruals](Leave-Accruals), [GDPR-Export](GDPR-Export), [Kiosk-Mode](Kiosk-Mode), and [Audit-Log](Audit-Log).
 
 ## What it does
 
@@ -16,7 +18,10 @@ StaffPortal gives a small-to-medium organisation a single role-based portal for 
 | Visitors | Pre-registration with QR references, host email on check-in, PDF passes, reception desk, public kiosk |
 | Wellness | Mood check-ins, breathing exercises, stretch reminders, admin dashboard |
 | IT support | Ticket submission and tracking, auto-cleanup of resolved tickets via cron |
-| Admin | Users, departments, schedules, leave allowances, corrections, audit log, analytics with CSV export, bank reconciliation |
+| Admin | Users, departments, schedules, leave allowances, leave accruals, corrections, audit log, analytics with CSV export, bank reconciliation |
+| Single sign-on | Route staff to Microsoft Entra ID, Google Workspace, GitHub, GitLab, or SAML 2.0 by email domain |
+| Leave accruals | Monthly accrual top-ups per balance, capped at full entitlement, run by cron or on demand |
+| GDPR export | One-click portable JSON export of every record held about a member |
 | AI assistant (Jarvis) | Optional conversational assistant aware of your attendance, leave, expenses, and team |
 
 ## Architecture in depth
@@ -37,18 +42,20 @@ flowchart TD
         CronAPI["/api/cron/* handlers"]
     end
     subgraph Supabase
-        Auth["Supabase Auth"]
+        Auth["Supabase Auth + SSO"]
         DB[("PostgreSQL + Row Level Security")]
         Storage["Storage (receipts, assets)"]
     end
     Resend["Resend (transactional email)"]
     Groq["Groq API (optional LLM)"]
+    IdP["Identity provider (Entra ID / Google / SAML)"]
     Scheduler["Vercel Cron / GitHub Actions"]
 
     Browser --> MW --> RSC
     Kiosk --> RSC
     RSC --> Actions --> DB
     Actions --> Auth
+    Auth --> IdP
     Actions --> Storage
     ChatAPI --> Groq
     ChatAPI --> DB
@@ -62,7 +69,8 @@ flowchart TD
 1. Every request passes through `middleware.ts`, which refreshes the Supabase session cookie via `@supabase/ssr` and redirects unauthenticated users to the login page.
 2. Authenticated pages render as server components. They read data through server actions in `lib/actions`, which use a request-scoped Supabase client carrying the user's session.
 3. Authorisation is enforced twice: the middleware gates routes by role, and Postgres Row Level Security policies filter every row by the authenticated user and their role. The service-role key is used only in trusted server contexts (cron handlers, admin operations) and is never shipped to the client.
-4. The public kiosk at `/kiosk` is the one route that bypasses login. It uses scoped server actions for clock in/out and visitor check-in only.
+4. The public kiosk at `/kiosk` is the one route that bypasses login. It uses scoped server actions for clock in/out and visitor check-in only, authenticated with a per-user kiosk PIN.
+5. Single sign-on is layered on Supabase Auth. When a member enters an email whose domain has an active connection in `sso_connections`, the login screen calls `signInWithOAuth` (Entra ID, Google, GitHub, GitLab) or `signInWithSSO` (SAML 2.0) and redirects to the identity provider. The OAuth or SAML response returns through `/auth/callback`, where a first-time SSO user is bootstrapped with a profile and standard leave balances and the login is audited. See [Single-Sign-On](Single-Sign-On).
 
 ### Roles
 
@@ -86,6 +94,9 @@ Cron endpoints under `/api/cron/*` are authenticated with an `Authorization: Bea
 | Forgotten clock-out | `/api/cron/forgotten-clockout` | Daily 20:00 |
 | Stretch reminder | `/api/cron/stretch-reminder` | Weekdays 14:00 |
 | IT ticket cleanup | `/api/cron/it-ticket-cleanup` | Weekly |
+| Diary reminders | `/api/cron/diary-reminders` | Daily |
+| Leave accrual | `/api/cron/leave-accrual` | Monthly, 1st at 00:10 UTC |
+| Year-end rollover | `/api/cron/year-end-rollover` | Yearly, 1 Jan at 00:05 UTC |
 
 ## Real-world examples
 
@@ -100,6 +111,14 @@ An employee opens Expenses, enters the merchant, category, and amount, and uploa
 ### Front-desk visitor check-in
 
 Reception pre-registers a visitor, which generates a QR reference. On arrival the visitor is checked in at the reception desk or the public kiosk, the host receives an email notification, and a printable PDF visitor pass is produced. Resolved records age out automatically.
+
+### Accruing leave month by month
+
+An accounts user sets a balance's monthly accrual rate, for example two days of annual leave per month towards a twenty-four-day entitlement. On the first of each month the `leave-accrual` cron tops the balance up by the months that have elapsed since it last ran, never exceeding the entitlement. The job is idempotent, so a manual re-run the same day grants nothing further. The preview under Admin, Leave Accruals shows exactly what the next run will grant. See [Leave-Accruals](Leave-Accruals).
+
+### Exporting your own data
+
+A member opens Settings, Privacy and data, and selects Download my data. The app gathers their profile, attendance, leave, expenses, diary, visitors, feedback, complaints, and the audit events attributed to them into a single JSON document and streams it back as a download. The export is recorded in the audit log. An administrator can export another member by adding `?userId=<id>` to the endpoint. See [GDPR-Export](GDPR-Export).
 
 ## Configuration
 
@@ -121,10 +140,21 @@ All configuration is via environment variables. Copy `.env.local.example` to `.e
 
 **RLS errors or empty data for a valid user.** A user is missing a role or department, so Row Level Security filters everything out. Check the user's row in the Supabase table editor and confirm the role and department are set.
 
+**SSO login does nothing or the password form keeps showing.** The email domain has no active row in `sso_connections`. Add one under Admin, Single Sign-On, set it active, and confirm the provider app or SAML connection is configured in the Supabase dashboard under Authentication, Providers or Authentication, SSO.
+
+**Leave accruals grant nothing.** Only balances with an `accrual_rate` greater than zero accrue, and a balance only grants once per elapsed calendar month. If the migration has not been applied the preview reports a pending migration; run migration 025 first.
+
+**GDPR export returns 403.** Exporting another member is restricted to administrators. A non-admin can only export their own data, which is the default when no `userId` is supplied.
+
 ## Read next
 
 - [Quick-Start](Quick-Start): install on your own Supabase and Vercel
 - [Architecture](Architecture): module map, data flow, and cron detail
+- [Single-Sign-On](Single-Sign-On): map email domains to identity providers
+- [Leave-Accruals](Leave-Accruals): monthly accrual mechanics
+- [GDPR-Export](GDPR-Export): the data portability endpoint
+- [Kiosk-Mode](Kiosk-Mode): the public PIN-based kiosk
+- [Audit-Log](Audit-Log): what is recorded and where
 - [Roadmap](Roadmap): planned features
 
 ## Project links
