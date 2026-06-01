@@ -7,7 +7,7 @@ From clone to running locally in under fifteen minutes.
 - Node.js 22.6 or newer (the test runner strips TypeScript natively)
 - A free Supabase project (https://supabase.com)
 - A free Resend account for email (https://resend.com)
-- Optional: a Groq API key for the Jarvis AI assistant (https://console.groq.com)
+- Optional: a Groq API key for the the assistant AI assistant (https://console.groq.com)
 
 ## 1. Clone and install
 
@@ -39,7 +39,7 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 CRON_SECRET=any-random-string
 NEXT_AUTH_DOMAIN=@yourcompany.com
 NEXT_PUBLIC_ADMIN_EMAIL=you@yourcompany.com
-GROQ_API_KEY=gsk_...           # optional, only for Jarvis
+GROQ_API_KEY=gsk_...           # optional, only for the assistant
 ```
 
 `NEXT_AUTH_DOMAIN` restricts signups to your organisation's email domain. `NEXT_PUBLIC_ADMIN_EMAIL` is granted the admin role automatically on first login.
@@ -75,7 +75,7 @@ Add the same environment variables in the Vercel dashboard and set `NEXT_PUBLIC_
 - **Login redirect loop or invalid redirect URL.** The Supabase Site URL and redirect URLs do not match `NEXT_PUBLIC_APP_URL`. Set both and avoid a trailing slash.
 - **Signup is rejected.** The address does not end with `NEXT_AUTH_DOMAIN`. Use an address on your configured domain.
 - **PDF generation 500s on Vercel.** The PDF routes run on the Node runtime, not Edge. Confirm the route declares the Node runtime.
-- **Jarvis returns nothing.** Confirm `GROQ_API_KEY` is set and the model name in `app/api/chat/route.ts` is one Groq currently serves.
+- **the assistant returns nothing.** Confirm `GROQ_API_KEY` is set and the model name in `app/api/chat/route.ts` is one Groq currently serves.
 
 ## Next steps
 

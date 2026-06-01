@@ -4,7 +4,7 @@ A complete, self-hosted, open-source staff management platform built with Next.j
 
 StaffPortal gives a small-to-medium organisation a single role-based portal for attendance, leave, timesheets, expenses, visitors, wellness, and IT support, with single sign-on, an immutable audit trail, GDPR data exports, monthly leave accruals, a mobile-friendly kiosk, and an optional conversational AI assistant. You run it on your own Supabase project and Vercel deployment, so staff data never leaves infrastructure you control. This page is the deep reference. For a fast install, jump to [Quick-Start](Quick-Start); for the module-level breakdown, see [Architecture](Architecture); for what is planned, see [Roadmap](Roadmap).
 
-The newest capabilities each have a dedicated page: [Single-Sign-On](Single-Sign-On), [Leave-Accruals](Leave-Accruals), [GDPR-Export](GDPR-Export), [Kiosk-Mode](Kiosk-Mode), and [Audit-Log](Audit-Log).
+The newest capabilities each have a dedicated page: [Single-Sign-On](Single-Sign-On), [Leave-Accruals](Leave-Accruals), [GDPR-Export](GDPR-Export), [Kiosk-Mode](Kiosk-Mode), and [Audit-Log](Audit-Log). Per-area deep dives live at [Attendance](Attendance), [Leave](Leave), [Kiosk](Kiosk), [Visitors](Visitors), [Crons](Crons), [Reception](Reception), [Diary](Diary), and [Exports](Exports).
 
 ## What it does
 
@@ -22,7 +22,7 @@ The newest capabilities each have a dedicated page: [Single-Sign-On](Single-Sign
 | Single sign-on | Route staff to Microsoft Entra ID, Google Workspace, GitHub, GitLab, or SAML 2.0 by email domain |
 | Leave accruals | Monthly accrual top-ups per balance, capped at full entitlement, run by cron or on demand |
 | GDPR export | One-click portable JSON export of every record held about a member |
-| AI assistant (Jarvis) | Optional conversational assistant aware of your attendance, leave, expenses, and team |
+| AI assistant (the assistant) | Optional conversational assistant aware of your attendance, leave, expenses, and team |
 
 ## Architecture in depth
 
@@ -38,7 +38,7 @@ flowchart TD
         MW["middleware.ts: session refresh + role guard"]
         RSC["Server components + pages"]
         Actions["Server actions (lib/actions)"]
-        ChatAPI["/api/chat (Jarvis)"]
+        ChatAPI["/api/chat (the assistant)"]
         CronAPI["/api/cron/* handlers"]
     end
     subgraph Supabase
@@ -136,7 +136,7 @@ All configuration is via environment variables. Copy `.env.local.example` to `.e
 
 **Emails are not delivered.** The `RESEND_FROM_EMAIL` must use a domain verified in Resend. Unverified domains are silently dropped. Verify the domain in the Resend dashboard and check the API key is valid.
 
-**The AI assistant does not respond.** Jarvis is optional and disabled without `GROQ_API_KEY`. Add a valid key, or comma-separate several keys for load balancing. The provider is OpenAI-compatible and can be swapped in `app/api/chat/route.ts`.
+**The AI assistant does not respond.** the assistant is optional and disabled without `GROQ_API_KEY`. Add a valid key, or comma-separate several keys for load balancing. The provider is OpenAI-compatible and can be swapped in `app/api/chat/route.ts`.
 
 **RLS errors or empty data for a valid user.** A user is missing a role or department, so Row Level Security filters everything out. Check the user's row in the Supabase table editor and confirm the role and department are set.
 

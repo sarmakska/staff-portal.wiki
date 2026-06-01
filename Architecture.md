@@ -23,7 +23,7 @@ graph TD
   - `app/(app)/admin/` admin and accounts routes (users, leave allowances, leave accruals, single sign-on, audit log, analytics, notifications, system status)
   - `app/(auth)/` login, signup, password reset, email verification
   - `app/kiosk/` public kiosk (no login, per-user PIN)
-  - `app/api/chat/` Jarvis AI assistant (Groq, OpenAI-compatible)
+  - `app/api/chat/` the assistant AI assistant (Groq, OpenAI-compatible)
   - `app/api/cron/` scheduled tasks (reminders, cleanups, leave accrual, year-end rollover)
   - `app/api/gdpr/export/` GDPR data portability endpoint
   - `app/auth/callback/` OAuth, SAML, and email-link callback handler

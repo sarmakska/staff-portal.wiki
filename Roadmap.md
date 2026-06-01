@@ -14,7 +14,7 @@ Honest list of what is in, what is next, and what is parked.
 - GDPR data-portability export, self-service and admin-driven
 - Immutable audit log covering logins, SSO logins, leave events, accruals, and exports
 - Cron jobs for forgotten clock-out, birthday alerts, absence reminders, diary reminders, stretch reminders, IT cleanup, leave accrual, and year-end rollover
-- Jarvis AI assistant with personal-data awareness (optional Groq integration)
+- the assistant AI assistant with personal-data awareness (optional Groq integration)
 - PDF generation for leave certificates, expense claims, and visitor passes
 - Excel export for timesheets and analytics
 - Bank-statement reconciliation
