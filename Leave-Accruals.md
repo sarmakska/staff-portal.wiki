@@ -36,6 +36,21 @@ A balance has a twenty-four-day entitlement and a rate of two days per month, ne
 
 This sequence is covered by the test suite in `tests/leave-accrual.test.mjs`.
 
+## Year-end carry-forward
+
+Monthly accrual builds a balance up during the year; the year-end rollover decides how much of it survives into the next year. Both share `lib/leave-accrual.ts` so the leave year opens and closes against one source of truth.
+
+The pure function `computeCarryForward` decides each employee's opening balance:
+
+1. `remaining = total - used - pending`, floored at zero so an over-spent balance never produces a negative carry.
+2. `willCarry = min(remaining, max_carry_forward)`, the per-employee cap held on the profile (default five days).
+3. `nextYearTotal = (total - carried_forward) + willCarry`. The prior year's carried amount is stripped from the base first, so carry-forward never compounds year on year.
+4. All three figures round to two decimal places, so fractional entitlements stay exact.
+
+The `/api/cron/year-end-rollover` route runs this for every annual balance on 1 January and upserts the new year's row. A worked example: a twenty-four-day balance with twenty-one days used and a five-day cap carries three days, opening the new year at twenty-seven. Take nothing the next year and it still opens at twenty-nine (twenty-four base plus the five-day cap), never thirty-four.
+
+This logic is covered by `tests/leave-carry-forward.test.mjs`.
+
 ## Troubleshooting
 
 - **Preview reports a pending migration.** Run migration `025` in the Supabase SQL Editor.

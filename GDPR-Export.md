@@ -10,8 +10,10 @@ The endpoint gathers every personal-data table for the subject. The canonical li
 - `attendance`, `wfh_records`, `attendance_corrections`
 - `leave_requests`, `leave_balances`
 - `expenses`, `purchase_requests`
-- `diary_entries`, `visitors`, `feedback`, `complaints`
+- `diary_entries`, `visitors` (visits the member hosted), `feedback`, `complaints`
 - `audit_logs` (events attributed to the member)
+
+The route asserts at module load (`assertGdprCoverage`) that its `SOURCES` list covers every table in `GDPR_TABLES`. Declaring a new personal-data table without wiring it into the export fails the build and the test suite, so an incomplete export can never reach a data subject. The guard is exercised by `tests/gdpr.test.mjs`.
 
 ## The document
 
